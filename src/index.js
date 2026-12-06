@@ -1,103 +1,93 @@
+import { pathToFileURL } from 'node:url';
 import { prepareTrainingData } from './data/prepare-data.js';
 import { trainModel } from './model/train-model.js';
 import { runPrediction } from './prediction/predict.js';
+import { resolveConfig } from './config/default-config.js';
+
+/**
+ * Trains a classifier on any array of JSON records and returns a predictor.
+ *
+ * @param {{ data: Array<Object>, config: object }} options
+ *   config.dataConfig.target is required; see config/default-config.js
+ *   for every option and its default.
+ * @returns {Promise<{
+ *   predict: (record: Object) => Promise<Array<{ prob: number, index: number, label: string }>>,
+ *   dispose: () => void
+ * }>}
+ */
+export async function createPredictor({ data, config: userConfig }) {
+    const config = resolveConfig(userConfig);
+
+    const { inputXs, outputYs, featureEncoder, targetEncoder } = prepareTrainingData(data, config.dataConfig);
+
+    if (config.showLogs) {
+        console.log('Features:', featureEncoder.featureNames);
+        console.log('Labels:', targetEncoder.labels);
+        inputXs.print();
+        outputYs.print();
+    }
+
+    let trainedModel;
+
+    try {
+        trainedModel = await trainModel(inputXs, outputYs, config);
+        if (config.showLogs) console.log('\nModel training completed!');
+    } finally {
+        // Release training tensors after trainModel finishes (or fails).
+        inputXs.dispose();
+        outputYs.dispose();
+    }
+
+    return {
+        predict: (record) => runPrediction(trainedModel, record, { featureEncoder, targetEncoder }),
+        dispose: () => trainedModel.dispose()
+    };
+}
+
+
+// ============================================================
+// EVERYTHING BELOW IS ONLY A MANUAL TEST, NOT PART OF THE PACKAGE
+// ============================================================
 
 const config = {
     showLogs: true,
     dataConfig: {
         target: 'customerType'
-    },
-    trainingConfig: null
+    }
 };
 
 const pessoas = [
-    { id: "Erick", idade: 30, cor: "azul", localizacao: "são paulo", customerType: 'premium' }, 
-    { id: "Ana", idade: 25, cor: "vermelho", localizacao: "rio de janeiro", customerType: 'medium' }, 
-    { id: "Carlos", idade: 40, cor: "verde", localizacao: "curitiba", customerType: 'basic' } 
+    { id: "Erick", idade: 30, cor: "azul", localizacao: "são paulo", customerType: 'premium' },
+    { id: "Ana", idade: 25, cor: "vermelho", localizacao: "rio de janeiro", customerType: 'medium' },
+    { id: "Carlos", idade: 40, cor: "verde", localizacao: "curitiba", customerType: 'basic' }
 ];
 
-// New person: Zé
+// New person: Zé (same fields as the training features)
 const person = {
-    age: 28,
-    color: 'green',
-    location: 'curitiba'
+    idade: 28,
+    cor: 'verde',
+    localizacao: 'curitiba'
 };
 
-export async function createPredictor({ data, config }) {
-    const { inputXs, outputYs } = prepareTrainingData(data, config?.dataConfig);
-    const showLogs = config?.showLogs;
-
-    console.log('Input data:', await inputXs.array());
-    console.log('Output data:', await outputYs.array());
-
-    if (showLogs) inputXs.print();
-    if (showLogs) outputYs.print();
-
-    const trainedModel = await trainModel(inputXs, outputYs, config);
-    console.log('\nModel training completed!');
-
-    // Release training tensors after trainModel finishes.
-    inputXs.dispose();
-    outputYs.dispose();
-
-    return { 
-        predict: (elementToPredict) => runPrediction(trainedModel, elementToPredict),
-        dispose: () => trainedModel.dispose()
-    }
-}
-
-// Output order:
-// [premium, medium, basic]
-const LABELS = ['Premium', 'Medium', 'Basic'];
-
-// ============================================
-// 10. EXECUÇÃO PRINCIPAL
-// ============================================
-
-/**
- * Executes the complete training and prediction process.
- *
- * @returns {Promise<void>}
- */
 async function main() {
-    const predictor = await createPredictor({ data: pessoas, config })
+    const predictor = await createPredictor({ data: pessoas, config });
 
     const predictions = await predictor.predict(person);
-    
+
     console.log('\nPrediction results:');
-    console.log('[test] predictions: ', predictions);
     console.log(formatPredictions(predictions));
 
-    // Release trained model
     predictor.dispose();
 }
 
-// ============================================
-// 9. FORMATAÇÃO DOS RESULTADOS
-// ============================================
-
-/**
- * Sorts prediction probabilities and converts their
- * indexes into their corresponding category names.
- *
- * @param {Array<{ prob: number, index: number }>} predictions
- * @returns {string}
- */
 function formatPredictions(predictions) {
     return [...predictions]
         .sort((a, b) => b.prob - a.prob)
-        .map(prediction => {
-            const label = LABELS[prediction.index];
-            const probability = (prediction.prob * 100).toFixed(2);
-
-            return `${label}: ${probability}%`;
-        })
+        .map(({ label, prob }) => `${label}: ${(prob * 100).toFixed(2)}%`)
         .join('\n');
 }
 
-// Standard output
-// Prediction results:
-// Basic: 75.03%
-// Premium: 14.42%
-// Medium: 10.54%
-main().catch(console.error);
+// Only runs when executed directly (`npm start`), not when imported.
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+    main().catch(console.error);
+}

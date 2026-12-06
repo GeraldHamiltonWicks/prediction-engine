@@ -1,75 +1,24 @@
-import tf from '@tensorflow/tfjs-node';
 import { createModelArchitecture } from './create-model.js';
-import { isBoolean, isNotUndefined } from 'type-guards-ts'
-
-const defaultShowLogs = true;
-
-const defaultTrainingConfig = {
-    modelCompileArgs: {
-        optimizerConfig: tf.train.adam(),
-        lossConfig: 'categoricalCrossentropy',
-        metrics: ['accuracy']
-    },
-    modelFitArgs: {
-        epochs: 100,
-        shuffle: true,
-        verbose: 0
-    },
-};
-
-// ============================================
-// 3. CONFIGURAÇÃO DO TREINAMENTO
-// ============================================
 
 /**
- * Returns the optimizer configuration.
- *
- * @returns {tf.Optimizer}
- */
-function getOptimizerConfig(trainingConfig) {
-    return trainingConfig?.modelCompileArgs?.optimizerConfig ?? defaultTrainingConfig.modelCompileArgs.optimizerConfig;
-}
-
-/**
- * Returns the loss function configuration.
- *
- * @returns {string}
- */
-function getLossConfig(trainingConfig) {
-    return trainingConfig?.modelCompileArgs?.lossConfig ?? defaultTrainingConfig.modelCompileArgs.lossConfig;
-}
-
-function getMetricsConfig(trainingConfig) {
-    return trainingConfig?.modelCompileArgs?.metrics ?? defaultTrainingConfig.modelCompileArgs.metrics;
-}
-
-/**
- * Compiles the neural network with its optimizer,
- * loss function, and evaluation metrics.
+ * Compiles the neural network with the options from
+ * `trainingConfig.compile` (optimizer, loss, metrics...).
  *
  * @param {tf.Sequential} model
+ * @param {object} compileConfig
  * @returns {void}
  */
-function compileModel(model, trainingConfig) {
-    model.compile({
-        optimizer: getOptimizerConfig(trainingConfig),
-        loss: getLossConfig(trainingConfig),
-        metrics: getMetricsConfig(trainingConfig)
-    });
+function compileModel(model, compileConfig) {
+    model.compile(compileConfig);
 }
-
-// ============================================
-// 4. MONITORAMENTO DO TREINAMENTO
-// ============================================
 
 /**
  * Creates callbacks to monitor training progress.
  *
+ * @param {boolean} showLogs
  * @returns {object}
  */
-function createTrainingCallbacks(config) {
-    const showLogs = isBoolean(config?.showLogs) ? config.showLogs : defaultShowLogs;
-
+function createTrainingCallbacks(showLogs) {
     if (!showLogs) {
         return {};
     }
@@ -85,26 +34,37 @@ function createTrainingCallbacks(config) {
     };
 }
 
-// ============================================
-// 5. TREINAMENTO DO MODELO
-// ============================================
-
 /**
- * Trains the neural network using the provided tensors.
+ * Trains a neural network using the provided tensors.
+ *
+ * The network size is derived from the tensors, and every other option
+ * comes from the resolved config (see config/default-config.js).
  *
  * @param {tf.Tensor2D} inputXs
  * @param {tf.Tensor2D} outputYs
+ * @param {object} config  Resolved config (see resolveConfig).
  * @returns {Promise<tf.Sequential>}
  */
 export async function trainModel(inputXs, outputYs, config) {
-    const trainingConfig = isNotUndefined(config?.trainingConfig) ? config?.trainingConfig : defaultTrainingConfig;
+    const { modelConfig, trainingConfig, showLogs } = config;
 
-    const model = createModelArchitecture();
-    compileModel(model, trainingConfig);
+    const model = createModelArchitecture(
+        {
+            inputFeatures: inputXs.shape[1],
+            outputCategories: outputYs.shape[1]
+        },
+        modelConfig
+    );
+
+    compileModel(model, trainingConfig.compile);
 
     await model.fit(inputXs, outputYs, {
-        ...defaultTrainingConfig.modelFitArgs,
-        callbacks: createTrainingCallbacks(trainingConfig)
+        ...trainingConfig.fit,
+        callbacks: {
+            ...createTrainingCallbacks(showLogs),
+            // User callbacks from trainingConfig.fit.callbacks still work.
+            ...trainingConfig.fit?.callbacks
+        }
     });
 
     return model;

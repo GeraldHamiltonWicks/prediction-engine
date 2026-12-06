@@ -28,5 +28,5 @@ export function prepareTrainingData(data, dataConfig) {
     const inputXs = tf.tensor2d(normalizedData);
     const outputYs = tf.tensor2d(encodedLabels);
 
-    return { inputXs, outputYs };
+    return { inputXs, outputYs, featureEncoder, targetEncoder };
 }

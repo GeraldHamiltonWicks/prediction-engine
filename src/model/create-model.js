@@ -1,55 +1,37 @@
 import tf from '@tensorflow/tfjs-node';
 
-const MODEL_CONFIG = {
-    inputFeatures: 7,
-    hiddenNeurons: 80,
-    outputCategories: 3
-};
-
-const ACTIVATION_FUNCTIONS = {
-    hidden: 'relu',
-    output: 'softmax'
-};
-
-// ============================================
-// 2. CRIAÇÃO DA ARQUITETURA DA REDE
-// ============================================
-
-/**
- * Creates the hidden layer of the neural network.
- *
- * @returns {tf.layers.Layer}
- */
-function createHiddenLayer() {
-    return tf.layers.dense({
-        inputShape: [MODEL_CONFIG.inputFeatures],
-        units: MODEL_CONFIG.hiddenNeurons,
-        activation: ACTIVATION_FUNCTIONS.hidden
-    });
-}
-
-/**
- * Creates the output layer of the neural network.
- *
- * @returns {tf.layers.Layer}
- */
-function createOutputLayer() {
-    return tf.layers.dense({
-        units: MODEL_CONFIG.outputCategories,
-        activation: ACTIVATION_FUNCTIONS.output
-    });
-}
-
 /**
  * Creates the sequential neural network architecture.
  *
+ * Input and output sizes come from the data (encoded feature count and
+ * number of target labels); everything else comes from `modelConfig`.
+ *
+ * @param {{ inputFeatures: number, outputCategories: number }} shape
+ * @param {{
+ *   hiddenLayers: Array<object>,
+ *   outputLayer?: object
+ * }} modelConfig  Layer objects are passed to tf.layers.dense as-is.
  * @returns {tf.Sequential}
  */
-export function createModelArchitecture() {
+export function createModelArchitecture({ inputFeatures, outputCategories }, modelConfig) {
+    const { hiddenLayers = [], outputLayer = {} } = modelConfig;
+
     const model = tf.sequential();
 
-    model.add(createHiddenLayer());
-    model.add(createOutputLayer());
+    hiddenLayers.forEach((layerConfig, index) => {
+        model.add(tf.layers.dense({
+            ...layerConfig,
+            // Only the first layer needs to know the input size.
+            ...(index === 0 && { inputShape: [inputFeatures] })
+        }));
+    });
+
+    model.add(tf.layers.dense({
+        // With no hidden layers the output layer is the first layer.
+        ...(hiddenLayers.length === 0 && { inputShape: [inputFeatures] }),
+        ...outputLayer,
+        units: outputCategories
+    }));
 
     return model;
 }
