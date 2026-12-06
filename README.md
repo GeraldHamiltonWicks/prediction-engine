@@ -17,6 +17,63 @@ Nothing is tied to a specific dataset: the network's input and output sizes are 
 npm install
 ```
 
+## Using it as a local package
+
+You can use this project from another project on your machine without publishing it to npm. In the steps below, `prediction-engine/` is this repository and `my-app/` is the project that will use it.
+
+1. **Install this project's dependencies** (once):
+
+   ```bash
+   cd prediction-engine
+   npm install
+   ```
+
+2. **Install it in your other project** by pointing npm at the folder:
+
+   ```bash
+   cd ../my-app
+   npm install ../prediction-engine
+   ```
+
+   npm adds a dependency on the local folder to `my-app/package.json` and links it into `node_modules`. Changes you make in `prediction-engine/` show up in `my-app` right away, with no reinstall.
+
+3. **Make sure `my-app` uses ES modules**, because this package is ESM-only. Add `"type": "module"` to `my-app/package.json`, or name your file `.mjs`.
+
+4. **Import and use it**:
+
+   ```js
+   import { createPredictor } from 'prediction-engine';
+
+   const predictor = await createPredictor({
+       data: people,
+       config: { dataConfig: { target: 'customerType' } }
+   });
+   ```
+
+### Alternatives
+
+- **`npm link`** keeps one global link, handy when several projects use the package:
+
+  ```bash
+  cd prediction-engine && npm link
+  cd ../my-app && npm link prediction-engine
+  ```
+
+  Running `npm install` in `my-app` later removes the link, so run `npm link prediction-engine` again if that happens.
+
+- **`npm pack`** installs exactly what would be published, so it is a good final check before releasing. Test files are left out of the package.
+
+  ```bash
+  cd prediction-engine && npm pack        # creates prediction-engine-1.0.0.tgz
+  cd ../my-app && npm install ../prediction-engine/prediction-engine-1.0.0.tgz
+  ```
+
+### Troubleshooting
+
+- **`Cannot find package 'prediction-engine'`**: run `npm install` inside `prediction-engine/` first, then repeat step 2.
+- **`require is not defined` or `Cannot use import statement`**: `my-app` is not using ES modules (step 3).
+- **`@tensorflow/tfjs-node` errors**: it is a dependency of this package and downloads a native binary on install. Reinstall in `prediction-engine/` if the download failed.
+
 ## Quick start
 
 ```js
