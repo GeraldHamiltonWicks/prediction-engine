@@ -1,5 +1,3 @@
-import { isNotNull, isObject } from "type-guards-ts";
-
 /**
  * Default configuration for the prediction engine.
  *
@@ -45,14 +43,35 @@ export const defaultConfig = {
         fit: {
             epochs: 100,
             shuffle: true,
-            verbose: 0
-        }
+            verbose: 0,
+            // Called after every epoch with (epoch, logs). Replace it with your
+            // own function (progress bar, metrics collector...). A custom function
+            // always runs; the default one only runs when `showLogs` is true.
+            callbacks: {
+                onEpochEnd: defaultOnEpochEnd
+            }
+        },
     }
 };
 
+/**
+ * Default per-epoch logger. Only runs when `showLogs` is true, unless you
+ * pass it explicitly as `trainingConfig.onEpochEnd`.
+ *
+ * @param {number} epoch  Zero-based epoch index.
+ * @param {{ loss: number, acc?: number, accuracy?: number }} logs
+ */
+export function defaultOnEpochEnd(epoch, logs) {
+    console.log(
+        `Epoch: ${epoch + 1} | ` +
+        `Loss: ${logs.loss} | ` +
+        `Accuracy: ${logs.acc ?? logs.accuracy ?? 'N/A'}`
+    );
+}
+
 const isPlainObject = value =>
-    isNotNull(value) &&
-    isObject(value) &&
+    value !== null &&
+    typeof value === 'object' &&
     Object.getPrototypeOf(value) === Object.prototype;
 
 /**

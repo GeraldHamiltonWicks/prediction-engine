@@ -1,5 +1,9 @@
 import { createModelArchitecture } from './create-model.js';
 
+// ============================================
+// 3. CONFIGURAÇÃO DO TREINAMENTO
+// ============================================
+
 /**
  * Compiles the neural network with the options from
  * `trainingConfig.compile` (optimizer, loss, metrics...).
@@ -12,27 +16,9 @@ function compileModel(model, compileConfig) {
     model.compile(compileConfig);
 }
 
-/**
- * Creates callbacks to monitor training progress.
- *
- * @param {boolean} showLogs
- * @returns {object}
- */
-function createTrainingCallbacks(showLogs) {
-    if (!showLogs) {
-        return {};
-    }
-
-    return {
-        onEpochEnd: (epoch, logs) => {
-            console.log(
-                `Epoch: ${epoch + 1} | ` +
-                `Loss: ${logs.loss} | ` +
-                `Accuracy: ${logs.acc ?? logs.accuracy ?? 'N/A'}`
-            );
-        }
-    };
-}
+// ============================================
+// 5. TREINAMENTO DO MODELO
+// ============================================
 
 /**
  * Trains a neural network using the provided tensors.
@@ -46,7 +32,7 @@ function createTrainingCallbacks(showLogs) {
  * @returns {Promise<tf.Sequential>}
  */
 export async function trainModel(inputXs, outputYs, config) {
-    const { modelConfig, trainingConfig, showLogs } = config;
+    const { modelConfig, trainingConfig } = config;
 
     const model = createModelArchitecture(
         {
@@ -60,11 +46,6 @@ export async function trainModel(inputXs, outputYs, config) {
 
     await model.fit(inputXs, outputYs, {
         ...trainingConfig.fit,
-        callbacks: {
-            ...createTrainingCallbacks(showLogs),
-            // User callbacks from trainingConfig.fit.callbacks still work.
-            ...trainingConfig.fit?.callbacks
-        }
     });
 
     return model;

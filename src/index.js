@@ -18,7 +18,8 @@ import { resolveConfig } from './config/default-config.js';
 export async function createPredictor({ data, config: userConfig }) {
     const config = resolveConfig(userConfig);
 
-    const { inputXs, outputYs, featureEncoder, targetEncoder } = prepareTrainingData(data, config.dataConfig);
+    const { inputXs, outputYs, featureEncoder, targetEncoder } =
+        prepareTrainingData(data, config.dataConfig);
 
     if (config.showLogs) {
         console.log('Features:', featureEncoder.featureNames);
