@@ -2,13 +2,17 @@
   "name": "prediction-engine",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "src/index.js",
+  "exports": "./src/index.js",
+  "files": [
+    "src",
+    "!src/**/*.test.js"
+  ],
   "type": "module",
   "scripts": {
     "test": "node --test",
     "test:watch": "node --test --watch",
-    "start": "node --no-warnings --watch src/index.js",
-    "run-example": "node --no-warnings --watch customerExample.js"
+    "start": "node --no-warnings --watch src/index.js"
   },
   "keywords": [],
   "author": "",
