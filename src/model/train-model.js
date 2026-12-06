@@ -1,9 +1,5 @@
 import { createModelArchitecture } from './create-model.js';
 
-// ============================================
-// 3. CONFIGURAÇÃO DO TREINAMENTO
-// ============================================
-
 /**
  * Compiles the neural network with the options from
  * `trainingConfig.compile` (optimizer, loss, metrics...).
@@ -15,10 +11,6 @@ import { createModelArchitecture } from './create-model.js';
 function compileModel(model, compileConfig) {
     model.compile(compileConfig);
 }
-
-// ============================================
-// 5. TREINAMENTO DO MODELO
-// ============================================
 
 /**
  * Trains a neural network using the provided tensors.

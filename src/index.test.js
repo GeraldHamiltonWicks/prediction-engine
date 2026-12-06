@@ -49,6 +49,7 @@ test('createPredictor', async (t) => {
                 cor: 'verde',
                 localizacao: 'curitiba'
             });
+            console.log('[test] predictions: ', predictions);
 
             assertValidPredictions(predictions, ['premium', 'medium', 'basic']);
         } finally {
@@ -90,6 +91,7 @@ test('createPredictor', async (t) => {
                 category: 'tool',
                 inStock: true
             });
+            console.log('[test] predictions: ', predictions);
 
             assertValidPredictions(predictions, ['low', 'high', 'mid']);
         } finally {
@@ -131,6 +133,7 @@ test('createPredictor', async (t) => {
 
         try {
             const predictions = await predictor.predict({ sepal: 6.8, petal: 4.6, zone: 2 });
+            console.log('[test] predictions: ', predictions);
 
             assertValidPredictions(predictions, ['setosa', 'versicolor']);
         } finally {
@@ -173,6 +176,7 @@ test('createPredictor', async (t) => {
             assert.ok(lossHistory.every(entry => Number.isFinite(entry.loss)));
 
             const predictions = await predictor.predict({ hours: 3, plan: 'free' });
+            console.log('[test] predictions: ', predictions);
 
             assertValidPredictions(predictions, ['yes', 'no']);
         } finally {

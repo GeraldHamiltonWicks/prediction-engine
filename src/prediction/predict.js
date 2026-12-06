@@ -1,9 +1,5 @@
 import tf from '@tensorflow/tfjs-node';
 
-// ============================================
-// 8. REALIZAÇÃO DAS PREVISÕES
-// ============================================
-
 /**
  * Uses the trained model to predict the probabilities for each label.
  *
