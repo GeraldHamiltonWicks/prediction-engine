@@ -1,0 +1,20 @@
+{
+  "name": "exemplo-00",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "test:watch": "node --test --watch",
+    "start": "node --no-warnings --watch src/index.js",
+    "run-example": "node --no-warnings --watch customerExample.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@tensorflow/tfjs-node": "4.22",
+    "type-guards-ts": "^1.0.4"
+  }
+}
