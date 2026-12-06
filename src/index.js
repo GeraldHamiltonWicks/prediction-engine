@@ -39,7 +39,7 @@ import { resolveConfig } from './config/default-config.js';
  * //   { prob: 0.7503, index: 2, label: 'basic' }
  * // ]
  *
- * predictor.dispose();
+ * predictor.dispose(); // Releases the resources allocated by the trained model.
  */
 export async function createPredictor({ data, config: userConfig }) {
     const config = resolveConfig(userConfig);
