@@ -1,24 +1,30 @@
 import tf from '@tensorflow/tfjs-node';
 import { buildEncoder, buildTargetEncoder } from './normalize-data.js';
 
-// ============================================
-// 1. PREPARAÇÃO DOS DADOS DE TREINAMENTO
-// ============================================
-
 /**
  * Prepares the input features and expected labels
  * as TensorFlow.js tensors.
  *
- * @returns {{ inputXs: tf.Tensor2D, outputYs: tf.Tensor2D }}
+ * The encoders are returned too, so new records can be encoded exactly
+ * like the training data at prediction time.
+ *
+ * @param {Array<Object>} data
+ * @param {{ target: string, ignore?: string[], numeric?: string[], categorical?: string[] }} dataConfig
+ * @returns {{
+ *   inputXs: tf.Tensor2D,
+ *   outputYs: tf.Tensor2D,
+ *   featureEncoder: ReturnType<typeof buildEncoder>,
+ *   targetEncoder: ReturnType<typeof buildTargetEncoder>
+ * }}
  */
 export function prepareTrainingData(data, dataConfig) {
-    const { target } = dataConfig;
+    const { target, ignore, numeric, categorical } = dataConfig;
 
     // Separate input features from expected outputs.
     const features = data.map(({ [target]: _, ...item }) => item);
 
-    // Encode input features.
-    const featureEncoder = buildEncoder(features);
+    // Encode input features. Undefined options fall back to the encoder defaults.
+    const featureEncoder = buildEncoder(features, { ignore, numeric, categorical });
     const normalizedData = featureEncoder.encodeAll(features);
 
     // Encode expected outputs.

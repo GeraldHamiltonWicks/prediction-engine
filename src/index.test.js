@@ -157,8 +157,12 @@ test('createPredictor', async (t) => {
                 showLogs: false,
                 dataConfig: { target: 'churn' },
                 trainingConfig: {
-                    fit: { epochs: 7 },
-                    onEpochEnd: (epoch, logs) => lossHistory.push({ epoch, loss: logs.loss })
+                    fit: {
+                        epochs: 7,
+                        callbacks: {
+                            onEpochEnd: (epoch, logs) => lossHistory.push({ epoch, loss: logs.loss })
+                        }
+                    }
                 }
             }
         });
@@ -177,9 +181,10 @@ test('createPredictor', async (t) => {
     });
 
     // ------------------------------------------------------------------
-    // Example 5: the default logger is silent when showLogs is false.
+    // Example 5: without a custom callback, the default logger prints one
+    // line per epoch (fit.callbacks.onEpochEnd defaults to defaultOnEpochEnd).
     // ------------------------------------------------------------------
-    await t.test('default epoch logger is silent when showLogs is false', async (t) => {
+    await t.test('default onEpochEnd logs one line per epoch', async (t) => {
         const log = t.mock.method(console, 'log', () => {});
 
         const predictor = await createPredictor({
@@ -195,7 +200,11 @@ test('createPredictor', async (t) => {
         });
 
         try {
-            assert.equal(log.mock.callCount(), 0);
+            const epochLines = log.mock.calls.filter(
+                call => String(call.arguments[0]).startsWith('Epoch:')
+            );
+
+            assert.equal(epochLines.length, 3);
         } finally {
             log.mock.restore();
             predictor.dispose();
