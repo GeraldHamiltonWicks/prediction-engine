@@ -41,8 +41,8 @@ import { resolveConfig } from './config/default-config.js';
  *
  * predictor.dispose(); // Releases the resources allocated by the trained model.
  */
-export async function createPredictor({ data, config: userConfig }) {
-    const config = resolveConfig(userConfig);
+export async function createPredictor({ data, config }) {
+    const config = resolveConfig(config);
     const { inputXs, outputYs, featureEncoder, targetEncoder } = prepareTrainingData(data, config.dataConfig);
 
     if (config.showLogs) {
