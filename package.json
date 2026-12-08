@@ -16,7 +16,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "dependencies": {
     "@tensorflow/tfjs-node": "4.22",
     "type-guards-ts": "^1.0.4"
