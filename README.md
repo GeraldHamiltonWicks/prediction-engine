@@ -14,82 +14,59 @@ Nothing is tied to a specific dataset: the network's input and output sizes are 
 ## Installation
 
 ```bash
-npm install
+npm install prediction-engine
 ```
 
-## Using it as a local package
+Things to know before installing:
 
-You can use this project from another project on your machine without publishing it to npm. In the steps below, `prediction-engine/` is this repository and `my-app/` is the project that will use it.
+- The package is **ES modules only**. Your project needs `"type": "module"` in its `package.json` (or use `.mjs` files).
+- It depends on `@tensorflow/tfjs-node`, which downloads a native binary during install, so the first install can take a little while.
 
-1. **Install this project's dependencies** (once):
-
-   ```bash
-   cd prediction-engine
-   npm install
-   ```
-
-2. **Install it in your other project** by pointing npm at the folder:
-
-   ```bash
-   cd ../my-app
-   npm install ../prediction-engine
-   ```
-
-   npm adds a dependency on the local folder to `my-app/package.json` and links it into `node_modules`. Changes you make in `prediction-engine/` show up in `my-app` right away, with no reinstall.
-
-3. **Make sure `my-app` uses ES modules**, because this package is ESM-only. Add `"type": "module"` to `my-app/package.json`, or name your file `.mjs`.
-
-4. **Import and use it**:
-
-   ```js
-   import { createPredictor } from 'prediction-engine';
-
-   const predictor = await createPredictor({
-       data: people,
-       config: { dataConfig: { target: 'customerType' } }
-   });
-   ```
-
-### Alternatives
-
-- **`npm link`** keeps one global link, handy when several projects use the package:
-
-  ```bash
-  cd prediction-engine && npm link
-  cd ../my-app && npm link prediction-engine
-  ```
-
-  Running `npm install` in `my-app` later removes the link, so run `npm link prediction-engine` again if that happens.
-
-- **`npm pack`** installs exactly what would be published, so it is a good final check before releasing. Test files are left out of the package.
-
-  ```bash
-  cd prediction-engine && npm pack        # creates prediction-engine-1.0.0.tgz
-  cd ../my-app && npm install ../prediction-engine/prediction-engine-1.0.0.tgz
-  ```
-
-### Troubleshooting
-
-- **`Cannot find package 'prediction-engine'`**: run `npm install` inside `prediction-engine/` first, then repeat step 2.
-- **`require is not defined` or `Cannot use import statement`**: `my-app` is not using ES modules (step 3).
-- **`@tensorflow/tfjs-node` errors**: it is a dependency of this package and downloads a native binary on install. Reinstall in `prediction-engine/` if the download failed.
-
-## Quick start
+Using CommonJS? Load it with a dynamic import instead of `require`:
 
 ```js
-import { createPredictor } from './src/index.js';
+const { createPredictor } = await import('prediction-engine');
+```
 
+## Usage guide
+
+Using the package takes four steps: prepare your records, train, predict, and clean up.
+
+### 1. Prepare your data
+
+Training data is an array of plain objects. Each object holds the feature columns plus the column you want to predict (the **target**):
+
+```js
 const people = [
     { id: 'Erick',  idade: 30, cor: 'azul',     localizacao: 'são paulo',      customerType: 'premium' },
     { id: 'Ana',    idade: 25, cor: 'vermelho', localizacao: 'rio de janeiro', customerType: 'medium' },
     { id: 'Carlos', idade: 40, cor: 'verde',    localizacao: 'curitiba',       customerType: 'basic' }
 ];
+```
+
+- **Numbers** are scaled to `[0, 1]`. **Strings and booleans** become one column per distinct value.
+- A column named `id` is ignored by default. Use `dataConfig.ignore` to ignore others.
+- A number that is really a code (a zip code, a zone id) should be listed in `dataConfig.categorical`.
+- Every record should have the same fields. Column types are detected from the first record.
+
+### 2. Train a predictor
+
+```js
+import { createPredictor } from 'prediction-engine';
 
 const predictor = await createPredictor({
     data: people,
     config: { dataConfig: { target: 'customerType' } }
 });
+```
 
+`dataConfig.target` is the only required setting. Training runs inside this call, so `await` it. Set `showLogs: false` to keep the console quiet.
+
+### 3. Predict
+
+Pass a record with the same fields as the training features, without the target and without ignored columns:
+
+```js
 const predictions = await predictor.predict({
     idade: 28,
     cor: 'verde',
@@ -102,11 +79,86 @@ console.log(predictions);
 //   { prob: 0.1054, index: 1, label: 'medium' },
 //   { prob: 0.7503, index: 2, label: 'basic' }
 // ]   (values vary between runs)
+```
 
+You get one entry per label, in training order and not sorted. To get the most likely label:
+
+```js
+const [best] = [...predictions].sort((a, b) => b.prob - a.prob);
+
+console.log(best.label); // 'basic'
+```
+
+### 4. Clean up
+
+```js
 predictor.dispose();
 ```
 
-The only required setting is `dataConfig.target`, the column to predict. If it is missing, `createPredictor` throws.
+The model lives in native memory that JavaScript's garbage collector does not free. Call `dispose()` when you are done, especially if your app creates predictors repeatedly.
+
+### Putting it together
+
+```js
+import { createPredictor } from 'prediction-engine';
+
+const predictor = await createPredictor({
+    data: people,
+    config: { showLogs: false, dataConfig: { target: 'customerType' } }
+});
+
+try {
+    const predictions = await predictor.predict({ idade: 28, cor: 'verde', localizacao: 'curitiba' });
+    const [best] = [...predictions].sort((a, b) => b.prob - a.prob);
+
+    console.log(`${best.label} (${(best.prob * 100).toFixed(1)}%)`);
+} finally {
+    predictor.dispose();
+}
+```
+
+### Common recipes
+
+**Track training progress** (a progress bar, a loss chart...) with `onEpochEnd`:
+
+```js
+const predictor = await createPredictor({
+    data,
+    config: {
+        showLogs: false,
+        dataConfig: { target: 'tier' },
+        trainingConfig: {
+            fit: {
+                epochs: 50,
+                callbacks: {
+                    onEpochEnd: (epoch, logs) => console.log(epoch + 1, logs.loss)
+                }
+            }
+        }
+    }
+});
+```
+
+**Use a bigger network** by listing more hidden layers:
+
+```js
+modelConfig: {
+    hiddenLayers: [
+        { units: 64, activation: 'relu' },
+        { units: 32, activation: 'relu' }
+    ]
+}
+```
+
+**Turn tabular data into labels you can rank.** Because `predict` returns a probability for every label, you can use it for ranking and recommendations: filter out what you don't want and sort by `prob`.
+
+### Troubleshooting
+
+- **`config.dataConfig.target is required`**: pass `config: { dataConfig: { target: 'yourColumn' } }`.
+- **`Cannot use import statement outside a module` or `require is not defined`**: your project is not using ES modules. Add `"type": "module"` to your `package.json`, or see the CommonJS note under [Installation](#installation).
+- **Probabilities are `NaN`**: the record passed to `predict` is missing a numeric feature, or a column you meant to ignore was not listed in `dataConfig.ignore`. Check `showLogs: true` to see the feature names the model expects.
+- **Install fails while downloading the TensorFlow binary**: the failure comes from `@tensorflow/tfjs-node`. Check your network and Node version, then reinstall.
+- **Memory grows over time**: call `predictor.dispose()` on predictors you no longer use.
 
 ## API
 
@@ -225,9 +277,12 @@ src/
     └── predict.js               encodes a record and runs the model
 ```
 
-## Tests
+## Development and tests
+
+To work on the package itself, clone the repository, then install and test:
 
 ```bash
+npm install
 npm test
 ```
 
